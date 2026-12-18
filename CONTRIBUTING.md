@@ -20,7 +20,9 @@ the console's display shows at the same time. Add what you find to [docs/protoco
 
 ## Code
 
-- The Android app is plain Kotlin with no libraries beyond the Android SDK; please keep it that way.
+- The Android app is Kotlin with Jetpack Compose and Material 3 for the screens and no other libraries;
+  please keep it that way. Bluetooth and protocol code stays free of Android UI code, and pure logic
+  (protocol, encoding, calculations, setup guidance) lives in plain functions with JVM tests.
 - Bluetooth runs on one handler thread per link; keep callbacks short and post work to that handler.
 - Add a JVM unit test for protocol, encoding and calculation changes (`android/app/src/test`), and
   run `./gradlew testDebugUnitTest assembleDebug` in `android/` before opening a pull request.

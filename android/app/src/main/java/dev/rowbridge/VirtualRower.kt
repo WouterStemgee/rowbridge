@@ -46,6 +46,11 @@ class VirtualRower(
     private var server: BluetoothGattServer? = null
 
     val subscriberCount: Int get() = rowerDataSubscribers.size
+    val phoneName: String get() = manager.adapter.name ?: "this phone"
+    @Volatile var advertising = false
+        private set
+    @Volatile var advertisingProblem: String? = null
+        private set
 
     /**
      * Bluetooth expects a peripheral to remember a bonded tablet's subscription across connections:
@@ -64,6 +69,7 @@ class VirtualRower(
     }
 
     fun stop() {
+        advertising = false
         manager.adapter.bluetoothLeAdvertiser?.stopAdvertising(advertiseCallback)
         server?.close()
         server = null
@@ -77,7 +83,10 @@ class VirtualRower(
 
     private fun startAdvertising() {
         val advertiser = manager.adapter.bluetoothLeAdvertiser
-            ?: return onStatus("This phone cannot advertise over Bluetooth")
+            ?: return run {
+                advertisingProblem = "This phone can't advertise over Bluetooth"
+                onStatus(advertisingProblem!!)
+            }
         val settings = AdvertiseSettings.Builder()
             .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
@@ -177,12 +186,15 @@ class VirtualRower(
 
     private val advertiseCallback = object : AdvertiseCallback() {
         override fun onStartSuccess(settingsInEffect: AdvertiseSettings) {
+            advertising = true
+            advertisingProblem = null
             // A remembered tablet may already be back; don't replace that news with pairing advice.
             if (rowerDataSubscribers.isEmpty()) onStatus("Advertising as \"${manager.adapter.name}\". Pair that name in MyWhoosh.")
         }
 
         override fun onStartFailure(errorCode: Int) {
-            onStatus("Bluetooth advertising failed (error $errorCode)")
+            advertisingProblem = "Bluetooth advertising failed (error $errorCode)"
+            onStatus(advertisingProblem!!)
         }
     }
 }
