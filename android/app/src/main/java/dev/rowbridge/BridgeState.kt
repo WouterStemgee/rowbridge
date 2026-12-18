@@ -27,6 +27,12 @@ data class BridgeState(
     val calibrating: Boolean = false,
     val calibration: CalibrationProgress? = null,
     val calibrationProblem: String? = null,
+    /** Resistance level last asked of the console, until its frames show it (or it ignores it). */
+    val requestedResistance: Int? = null,
+    /** Power the training app's workout asks for right now, shown as a goal. */
+    val targetPowerW: Int? = null,
+    /** The training app's last Control Point command, decoded and raw, for testing which ones it sends. */
+    val lastAppCommand: String? = null,
 ) {
     val isRowing: Boolean get() = rower == RowerLink.CONNECTED && (rowing?.strokeRateSpm ?: 0) > 0 && (rowing?.paceSPer500m ?: 0) > 0
     val heartRate: Int? get() = strapHeartRate ?: rowing?.heartRateBpm

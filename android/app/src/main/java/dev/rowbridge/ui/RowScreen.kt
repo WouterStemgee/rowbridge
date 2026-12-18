@@ -17,7 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lightbulb
@@ -35,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -58,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.rowbridge.BridgeState
+import dev.rowbridge.DomyosProtocol
 import dev.rowbridge.RowerLink
 import dev.rowbridge.appLabel
 import dev.rowbridge.formatDistance
@@ -84,6 +90,7 @@ fun RowScreen(state: BridgeState, padding: PaddingValues, actions: AppActions) {
             Hint(title = step.title, detail = step.detail)
         }
         PowerAndPace(state)
+        Resistance(state, actions)
         Metrics(state)
         NewSessionButton(actions)
         Spacer(Modifier.height(8.dp))
@@ -252,6 +259,10 @@ private fun PowerAndPace(state: BridgeState) {
                     value = if (active) formatPace(rowing!!.paceSPer500m) else "–", unit = "/500m", modifier = Modifier.weight(1f),
                 )
             }
+            state.targetPowerW?.let { target ->
+                Spacer(Modifier.height(12.dp))
+                TargetPower(target, if (active) rowing!!.powerW else null)
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 text = when {
@@ -264,6 +275,77 @@ private fun PowerAndPace(state: BridgeState) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = colors.onPrimaryContainer.copy(alpha = 0.75f),
             )
+        }
+    }
+}
+
+/** The training app's workout target, and how far off it the rider is. */
+@Composable
+private fun TargetPower(target: Int, current: Int?) {
+    val colors = MaterialTheme.colorScheme
+    val difference = current?.minus(target)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.onPrimaryContainer.copy(alpha = 0.08f), MaterialTheme.shapes.large)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Outlined.TrackChanges, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(10.dp))
+        Text("Target $target W", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (difference != null) {
+            Text(
+                when {
+                    kotlin.math.abs(difference) <= TARGET_TOLERANCE_W -> "On target"
+                    difference < 0 -> "${-difference} W under"
+                    else -> "$difference W over"
+                },
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
+    }
+}
+
+private const val TARGET_TOLERANCE_W = 5
+
+/** The console's resistance level, adjustable from the phone. */
+@Composable
+private fun Resistance(state: BridgeState, actions: AppActions) {
+    val connected = state.rower == RowerLink.CONNECTED
+    val level = state.rowing?.resistance?.takeIf { connected && it > 0 }
+    val shown = state.requestedResistance ?: level
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = MaterialTheme.shapes.extraLarge,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Caption(Icons.Outlined.Tune, "Resistance")
+                Text(
+                    shown?.let { "Level $it" } ?: "–",
+                    style = TabularNumbers.copy(fontSize = 30.sp, lineHeight = 34.sp),
+                )
+                if (state.requestedResistance != null) {
+                    Text(
+                        "Setting the console…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            FilledTonalIconButton(
+                onClick = { shown?.let { actions.setResistance(it - 1) } },
+                enabled = shown != null && shown > DomyosProtocol.MIN_RESISTANCE,
+                modifier = Modifier.size(56.dp),
+            ) { Icon(Icons.Outlined.Remove, contentDescription = "Lower resistance") }
+            Spacer(Modifier.width(12.dp))
+            FilledTonalIconButton(
+                onClick = { shown?.let { actions.setResistance(it + 1) } },
+                enabled = shown != null && shown < DomyosProtocol.MAX_RESISTANCE,
+                modifier = Modifier.size(56.dp),
+            ) { Icon(Icons.Outlined.Add, contentDescription = "Raise resistance") }
         }
     }
 }

@@ -67,6 +67,8 @@ class ConsoleLink(
 
     fun stopWorkout() = send(DomyosProtocol.STOP_WORKOUT)
 
+    fun setResistance(level: Int) = send(DomyosProtocol.setResistance(level))
+
     /** Queue extra commands, such as the once-a-second display update; they go out between polls. */
     fun send(commands: List<Command>) {
         if (gatt == null || writeCharacteristic == null) return

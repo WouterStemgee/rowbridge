@@ -36,6 +36,7 @@ class BridgeService : Service(), ConsoleLink.Listener {
     private var heartRateLink: HeartRateLink? = null
     private var strapHeartRateAtMs = 0L
     private var lastNotificationText = ""
+    private var resistanceRequestedAtMs = 0L
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val wakeLock by lazy {
         getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RowBridge:bridge")
@@ -66,6 +67,10 @@ class BridgeService : Service(), ConsoleLink.Listener {
             ACTION_NEW_SESSION -> handler.post { startNewSession() }
             ACTION_CALIBRATE_START -> handler.post { startCalibration() }
             ACTION_CALIBRATE_STOP -> handler.post { stopCalibration() }
+            ACTION_SET_RESISTANCE -> {
+                val level = intent.getIntExtra(EXTRA_LEVEL, 0)
+                if (level > 0) handler.post { setResistance(level, by = "the app") }
+            }
         }
         return START_NOT_STICKY
     }
@@ -99,6 +104,10 @@ class BridgeService : Service(), ConsoleLink.Listener {
         val reading = DomyosProtocol.parseStatusFrame(frame)
         if (!reading.workoutRunning) startConsoleWorkout()
         val state = session.update(reading)
+        if (BridgeStatus.current.requestedResistance == reading.resistance) {
+            log("Console is now at resistance level ${reading.resistance}")
+            BridgeStatus.update { it.copy(requestedResistance = null) }
+        }
         publish(state)
         calibrate(state)
         if (state.elapsedS != lastLoggedSecond) {
@@ -146,15 +155,44 @@ class BridgeService : Service(), ConsoleLink.Listener {
                     advertisingProblem = virtualRower.advertisingProblem,
                 )
             }
+            val requested = BridgeStatus.current.requestedResistance
+            if (requested != null && System.currentTimeMillis() - resistanceRequestedAtMs > RESISTANCE_TIMEOUT_MS) {
+                log("Console did not change to resistance level $requested")
+                BridgeStatus.update { it.copy(requestedResistance = null) }
+            }
             refreshNotification()
             handler.postDelayed(this, TICK_MS)
         }
     }
 
-    /** MyWhoosh's FTMS commands. Only Reset changes anything: it starts a fresh session on the bridge. */
-    private fun onAppControl(opCode: Int) {
-        log("App sent FTMS command 0x%02x".format(opCode))
-        if (opCode == Ftms.RESET) startNewSession()
+    /**
+     * A training app's FTMS command. Logged raw, so we can learn what each app sends. Reset starts a
+     * fresh session; a resistance target sets the console's level; a power target is shown as a goal
+     * (a rower's power comes from the rider, the brake can't hold it).
+     */
+    private fun onAppControl(request: ByteArray) {
+        val command = Ftms.parseControlPoint(request)
+        val raw = request.joinToString(" ") { "%02x".format(it) }
+        val description = command?.let(Ftms::describe) ?: "Malformed command"
+        log("App command: $description [$raw]")
+        BridgeStatus.update { it.copy(lastAppCommand = "$description ($raw)") }
+        when (command) {
+            Ftms.AppCommand.Reset -> {
+                startNewSession()
+                BridgeStatus.update { it.copy(targetPowerW = null) }
+            }
+            is Ftms.AppCommand.TargetResistance -> setResistance(Math.round(command.level).toInt(), by = "the training app")
+            is Ftms.AppCommand.TargetPower -> BridgeStatus.update { it.copy(targetPowerW = command.watts.takeIf { w -> w > 0 }) }
+            else -> Unit
+        }
+    }
+
+    private fun setResistance(level: Int, by: String) {
+        val clamped = level.coerceIn(DomyosProtocol.MIN_RESISTANCE, DomyosProtocol.MAX_RESISTANCE)
+        console.setResistance(clamped)
+        resistanceRequestedAtMs = System.currentTimeMillis()
+        BridgeStatus.update { it.copy(requestedResistance = clamped) }
+        log("Asked the console for resistance level $clamped (requested by $by)")
     }
 
     private fun startNewSession() {
@@ -278,14 +316,19 @@ class BridgeService : Service(), ConsoleLink.Listener {
         const val ACTION_NEW_SESSION = "dev.rowbridge.NEW_SESSION"
         const val ACTION_CALIBRATE_START = "dev.rowbridge.CALIBRATE_START"
         const val ACTION_CALIBRATE_STOP = "dev.rowbridge.CALIBRATE_STOP"
+        const val ACTION_SET_RESISTANCE = "dev.rowbridge.SET_RESISTANCE"
+        const val EXTRA_LEVEL = "level"
 
         fun start(context: Context) = context.startForegroundService(Intent(context, BridgeService::class.java))
 
         fun stop(context: Context) = context.stopService(Intent(context, BridgeService::class.java))
 
         /** Send one of the ACTION_ constants to the running bridge; ignored when it isn't running. */
-        fun send(context: Context, action: String) {
-            if (BridgeStatus.current.running) context.startService(Intent(context, BridgeService::class.java).setAction(action))
+        fun send(context: Context, action: String, level: Int? = null) {
+            if (!BridgeStatus.current.running) return
+            val intent = Intent(context, BridgeService::class.java).setAction(action)
+            if (level != null) intent.putExtra(EXTRA_LEVEL, level)
+            context.startService(intent)
         }
 
         private const val TAG = "RowBridge"
@@ -294,6 +337,7 @@ class BridgeService : Service(), ConsoleLink.Listener {
         private const val TICK_MS = 1_000L
         private const val WORKOUT_START_RETRY_MS = 10_000L
         private const val HEART_RATE_FRESH_MS = 3_000L
+        private const val RESISTANCE_TIMEOUT_MS = 5_000L
         private const val MAX_SESSION_MS = 4 * 60 * 60 * 1_000L // safety cap if Stop is never tapped
     }
 }

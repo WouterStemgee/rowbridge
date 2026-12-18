@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity(), AppActions {
     override fun stopCalibration() = BridgeService.send(this, BridgeService.ACTION_CALIBRATE_STOP)
     override fun startConsoleWorkout() = BridgeService.send(this, BridgeService.ACTION_START_WORKOUT)
     override fun stopConsoleWorkout() = BridgeService.send(this, BridgeService.ACTION_STOP_WORKOUT)
+    override fun setResistance(level: Int) = BridgeService.send(this, BridgeService.ACTION_SET_RESISTANCE, level)
 
     override fun allowBluetooth() = askPermissions.launch(bluetoothPermissions + Manifest.permission.POST_NOTIFICATIONS)
 

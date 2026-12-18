@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Experimental: set the console's resistance from the Row screen (QZ's Domyos command, not yet
+  confirmed on a 500B). The virtual rower now accepts FTMS resistance and power targets: a resistance
+  target sets the console's level, a power target is shown as a goal. Every command a training app
+  sends is logged raw, and the last one is shown on the Help tab.
+
 - New interface (Jetpack Compose, Material 3, light and dark): Row, Power and Help tabs, a live
   rower → phone → training app chain with the next step to take, large live numbers, calibration with
   a progress ring and a chart of the factor per resistance level, and a setup checklist that ticks
