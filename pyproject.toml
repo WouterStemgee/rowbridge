@@ -1,0 +1,26 @@
+[project]
+name = "rowerbridge"
+version = "0.1.0"
+description = "Bridge a Domyos 500B rower to MyWhoosh by re-broadcasting it as a standard Bluetooth FTMS rower"
+requires-python = ">=3.10"
+dependencies = [
+    "bleak>=0.22",
+    "bless>=0.3",
+]
+
+[project.scripts]
+rower-bridge = "rowerbridge.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]  # lets the tests use rower_probe.py's independent FTMS decoder
+
+[tool.uv]
+# The bridge uses macOS CoreBluetooth for both roles; bless pins pre-release Windows wheels we don't need.
+environments = ["sys_platform == 'darwin'"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.10"]
+build-backend = "uv_build"

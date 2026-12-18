@@ -1,0 +1,17 @@
+name: Another rower
+description: Help support a rower or console that doesn't work yet
+labels: [new rower]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Rower model and Bluetooth name
+      placeholder: Domyos 120, shows up as Domyos-ROW-xxxx
+    validations:
+      required: true
+  - type: textarea
+    id: capture
+    attributes:
+      label: Probe output
+      description: Output of `uv run rower_probe.py --raw` while rowing, plus what the console's display showed at the time.
+      render: text
