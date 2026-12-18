@@ -28,7 +28,8 @@ class ConsoleLink(
     private val listener: Listener,
 ) {
     interface Listener {
-        fun onConsoleStatus(message: String)
+        /** [link] is null for messages that don't change the connection state. */
+        fun onConsoleStatus(link: RowerLink?, message: String)
         fun onConsoleConnected()
         fun onConsoleFrame(frame: ByteArray)
     }
@@ -44,6 +45,10 @@ class ConsoleLink(
     private var running = false
     private var scanning = false
     private var lastFrameAtMs = 0L
+    /** The rower being connected to or last connected to, as it advertises itself. */
+    var deviceName: String? = null
+        private set
+    private var everConnected = false // after the first connection, a lost rower is asleep, not missing
 
     fun start() {
         running = true
@@ -70,7 +75,8 @@ class ConsoleLink(
     }
 
     private fun startScan() {
-        listener.onConsoleStatus("Looking for the rower. Row, and turn the console's Bluetooth on.")
+        if (everConnected) listener.onConsoleStatus(RowerLink.ASLEEP, "Waiting for the rower to wake up")
+        else listener.onConsoleStatus(RowerLink.SEARCHING, "Looking for the rower. Row, and turn the console's Bluetooth on.")
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
         adapter.bluetoothLeScanner.startScan(null, settings, scanCallback)
         scanning = true
@@ -84,7 +90,8 @@ class ConsoleLink(
     private fun connect(device: BluetoothDevice, name: String) {
         if (gatt != null || !running) return
         stopScan()
-        listener.onConsoleStatus("Connecting to $name …")
+        deviceName = name
+        listener.onConsoleStatus(RowerLink.CONNECTING, "Connecting to $name …")
         gatt = device.connectGatt(
             context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler,
         )
@@ -115,14 +122,14 @@ class ConsoleLink(
         inFlight = null
         connection.close()
         if (gatt == connection) gatt = null
-        listener.onConsoleStatus("Rower asleep or out of reach. Waiting for it: just start rowing.")
+        listener.onConsoleStatus(RowerLink.ASLEEP, "Rower asleep or out of reach. Waiting for it: just start rowing.")
         if (running) handler.postDelayed(rescan, RECONNECT_DELAY_MS)
     }
 
     /** A link that is still up but no longer answers is dropped, so the normal reconnect takes over. */
     private fun consoleWentSilent(): Boolean {
         if (System.currentTimeMillis() - lastFrameAtMs < SILENCE_LIMIT_MS) return false
-        listener.onConsoleStatus("The rower stopped answering. Reconnecting…")
+        listener.onConsoleStatus(null, "The rower stopped answering. Reconnecting…")
         gatt?.disconnect()
         return true
     }
@@ -149,7 +156,7 @@ class ConsoleLink(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            handler.post { listener.onConsoleStatus("Bluetooth scan failed (error $errorCode)") }
+            handler.post { listener.onConsoleStatus(null, "Bluetooth scan failed (error $errorCode)") }
         }
     }
 
@@ -170,7 +177,7 @@ class ConsoleLink(
             val notify = service?.getCharacteristic(DomyosProtocol.NOTIFY_CHAR)
             writeCharacteristic = service?.getCharacteristic(DomyosProtocol.WRITE_CHAR)
             if (notify == null || writeCharacteristic == null) {
-                listener.onConsoleStatus("This rower does not speak the Domyos protocol")
+                listener.onConsoleStatus(null, "This rower does not speak the Domyos protocol")
                 connection.disconnect()
                 return
             }
@@ -181,7 +188,8 @@ class ConsoleLink(
         }
 
         override fun onDescriptorWrite(connection: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            listener.onConsoleStatus("Connected to the rower")
+            everConnected = true
+            listener.onConsoleStatus(RowerLink.CONNECTED, "Connected to ${deviceName ?: "the rower"}")
             listener.onConsoleConnected()
             lastFrameAtMs = System.currentTimeMillis()
             pending.addAll(DomyosProtocol.INIT_WRITES)

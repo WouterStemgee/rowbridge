@@ -23,7 +23,8 @@ import android.os.ParcelUuid
 class HeartRateLink(
     private val context: Context,
     private val handler: Handler,
-    private val onStatus: (String) -> Unit,
+    /** [link] is null for messages that don't change the connection state. */
+    private val onStatus: (link: StrapLink?, name: String?, message: String) -> Unit,
     private val onHeartRate: (Int) -> Unit,
     private val onDebug: (String) -> Unit = {},
 ) {
@@ -47,7 +48,7 @@ class HeartRateLink(
     }
 
     private fun startScan() {
-        onStatus("Looking for the heart rate strap. Wear it (moist contacts) so it wakes up.")
+        onStatus(StrapLink.SEARCHING, null, "Looking for the heart rate strap. Wear it (moist contacts) so it wakes up.")
         // No service filter: while a strap is connected elsewhere it may leave the heart rate service
         // out of its advertisement, so it is also recognised by name.
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
@@ -65,14 +66,14 @@ class HeartRateLink(
     private fun connect(device: BluetoothDevice, name: String) {
         if (gatt != null || !running) return
         stopScan()
-        onStatus("Connecting to $name …")
+        onStatus(StrapLink.CONNECTING, name, "Connecting to $name …")
         gatt = device.connectGatt(
             context, false, gattCallback, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler,
         )
     }
 
     private val notFound = Runnable {
-        onStatus("No heart rate strap found yet. Check it is worn; if it still doesn't show, disconnect it in MyWhoosh for the calibration.")
+        onStatus(null, null, "No heart rate strap found yet. Check it is worn; if it still doesn't show, disconnect it in MyWhoosh for the calibration.")
     }
 
     private val rescan = Runnable { if (running) startScan() }
@@ -86,7 +87,7 @@ class HeartRateLink(
         }
 
         override fun onScanFailed(errorCode: Int) {
-            handler.post { onStatus("Heart rate scan failed (error $errorCode)") }
+            handler.post { onStatus(null, null, "Heart rate scan failed (error $errorCode)") }
         }
     }
 
@@ -98,7 +99,7 @@ class HeartRateLink(
                     connection.close()
                     if (gatt == connection) gatt = null
                     if (running) {
-                        onStatus("Heart rate strap lost. Looking for it again…")
+                        onStatus(StrapLink.SEARCHING, null, "Heart rate strap lost. Looking for it again…")
                         handler.postDelayed(rescan, RECONNECT_DELAY_MS)
                     }
                 }
@@ -118,7 +119,7 @@ class HeartRateLink(
         }
 
         override fun onDescriptorWrite(connection: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-            onStatus("Heart rate strap connected (${connection.device.name ?: "strap"})")
+            onStatus(StrapLink.CONNECTED, connection.device.name, "Heart rate strap connected (${connection.device.name ?: "strap"})")
         }
 
         override fun onCharacteristicChanged(

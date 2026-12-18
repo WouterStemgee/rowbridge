@@ -1,6 +1,8 @@
 package dev.rowbridge
 
 import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -24,27 +26,46 @@ object PowerFactor {
     @Volatile var calibrated: Map<Int, Double> = emptyMap()
         private set
 
+    /** (manual factor, calibrated levels), for screens that show them live. */
+    private val mutableSettings = MutableStateFlow(MIN to emptyMap<Int, Double>())
+    val settings: StateFlow<Pair<Double, Map<Int, Double>>> = mutableSettings
+
+    private fun changed() {
+        mutableSettings.value = manual to calibrated
+    }
+
     fun load(context: Context) {
         val prefs = prefs(context)
         manual = prefs.getFloat(KEY_MANUAL, MIN.toFloat()).toDouble()
         calibrated = parse(prefs.getString(KEY_CALIBRATED, "") ?: "")
+        changed()
+    }
+
+    /** Set the manual factor, rounded to [STEP] and kept in range, and save it. */
+    fun setManual(context: Context, factor: Double) {
+        manual = clamp(Math.round(factor / STEP) * STEP)
+        prefs(context).edit().putFloat(KEY_MANUAL, manual.toFloat()).apply()
+        changed()
     }
 
     /** Move the manual factor by [steps] (negative to lower it), keep it in range, save it. */
     fun change(context: Context, steps: Int): Double {
         manual = clamp(manual + steps * STEP)
         prefs(context).edit().putFloat(KEY_MANUAL, manual.toFloat()).apply()
+        changed()
         return manual
     }
 
     fun saveCalibrated(context: Context, level: Int, factor: Double) {
         calibrated = calibrated + (level to factor)
         prefs(context).edit().putString(KEY_CALIBRATED, format(calibrated)).apply()
+        changed()
     }
 
     fun clearCalibration(context: Context) {
         calibrated = emptyMap()
         prefs(context).edit().remove(KEY_CALIBRATED).apply()
+        changed()
     }
 
     fun current(resistance: Int): Double = factorFor(resistance, calibrated, manual)

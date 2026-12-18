@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Only the window behind the Compose UI: keeps start-up free of a white flash in dark mode. -->
+    <style name="Theme.RowBridge" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#FFF5FAFB</item>
+    </style>
+</resources>

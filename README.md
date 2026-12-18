@@ -17,6 +17,12 @@ Tested with a Domyos 500B, a Google Pixel 8 Pro (Android 17) and MyWhoosh on an 
 that support FTMS rowers (Kinomap, EXR, ...) should work the same way, but
 have not been tested yet: reports are welcome.
 
+<p align="center">
+  <img src="docs/screenshots/row.png" width="300" alt="The Row screen: rower, phone and training app connection chain, a next-step hint, power, pace and other live numbers">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/help.png" width="300" alt="The Help screen: a setup checklist that ticks itself off, and troubleshooting">
+</p>
+
 > Not affiliated with or endorsed by Decathlon, Domyos, MyWhoosh or Wahoo. Product names are
 > trademarks of their owners.
 
@@ -29,7 +35,11 @@ have not been tested yet: reports are welcome.
   the bridge, and keeps getting the session totals while the rower is asleep.
 - **Realistic power.** The console's own watts are very low (see [below](#power)). RowBridge can
   calibrate them per resistance level from your heart rate strap, or you can set a factor by hand.
-- **Runs with the screen off** as a foreground service, with a notification while it runs.
+- **Tells you what to do next.** The Row screen shows the rower → phone → training app chain and the
+  one step still missing, such as waking the rower or pairing your phone in the app.
+- **Readable from the seat:** large power and pace, plus stroke rate, time, distance, strokes,
+  calories and heart rate. Light and dark mode.
+- **Runs with the screen off** as a foreground service, with a live notification and a Stop button.
 - **Leaves the console alone:** its display keeps showing its own numbers. Starting and stopping a
   workout on the console from the app is optional.
 
@@ -63,7 +73,8 @@ Releases are signed with the RowBridge release key. To check a download:
    MyWhoosh reconnect by itself later.
 5. Pair your heart rate strap or watch in MyWhoosh directly, as usual.
 
-Tap **Stop bridge** when you're done. **New session** resets the totals.
+Turn the switch at the top off when you're done, or tap **Stop** in the notification.
+**New session** resets the totals.
 
 ## Power
 
@@ -72,12 +83,12 @@ with the resistance knob and come out far below the rider's real effort: 25-30 W
 heart rate says about 110 W. RowBridge multiplies them by a **power factor**:
 
 - **Calibrate with heart rate** (recommended). Enter age, weight and sex in the app (stored only on the
-  phone), wear a Bluetooth heart rate strap, tap **Calibrate with heart rate**, and row steadily at a
+  phone) on the **Power** tab, wear a Bluetooth heart rate strap, tap **Start calibration**, and row steadily at a
   moderate effort for about 3 minutes. RowBridge waits 2 minutes for your heart rate to catch up with
   the effort, then compares a minute of steady heart rate with the console's watts and saves a factor
   for that resistance level. Change the resistance to calibrate another level; levels in between are
   interpolated, other levels use the nearest calibrated one.
-- **Power factor − / +** sets one factor by hand while there is no calibration.
+- **Set a factor by hand** on the Power tab while there is no calibration.
 
 How the estimate works: the Keytel et al. (2005) formula turns heart rate, age, weight and sex into
 energy use, and about 20 % of that energy ends up as power on the handle (the gross efficiency of
@@ -95,7 +106,7 @@ calibrate.
 | "Looking for the rower" | Row a few strokes and turn the console's Bluetooth on (pull the handle, OK). Close other apps connected to it. |
 | MyWhoosh shows the Domyos rower but 0 W | You paired the rower itself. Pair your phone's Bluetooth name instead. |
 | MyWhoosh doesn't list the phone | Keep RowBridge open, toggle Bluetooth on the tablet, or forget the phone in the tablet's Bluetooth settings and pair again. |
-| The console counts 0 strokes | Wait a few seconds: RowBridge restarts the console's workout itself. Otherwise tap **Console: start workout**. |
+| The console counts 0 strokes | Wait a few seconds: RowBridge restarts the console's workout itself. Otherwise tap **Start workout** under Help → Console. |
 | Power looks too low or too high | Calibrate with heart rate, or adjust the power factor. |
 
 The app logs to Android's log under the tag `RowBridge`, including the console's raw frames:
