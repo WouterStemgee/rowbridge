@@ -48,6 +48,10 @@ Or [build it yourself](#development).
 RowBridge is not on the Play Store, so Android may warn about installing it. Android only updates
 an app signed with the same key: if you installed a build you made yourself, uninstall it first.
 
+Releases are signed with the RowBridge release key. To check a download:
+`apksigner verify --print-certs rowbridge-<version>.apk` should show the SHA-256 digest
+`c29902674c8ff109ea8ef73d5b11e7e74fc71f7e6fd51d16eef04083c6b331ea`.
+
 ## Use
 
 1. Start rowing and turn the console's Bluetooth on: pull the handle to open the menu, then press OK.
