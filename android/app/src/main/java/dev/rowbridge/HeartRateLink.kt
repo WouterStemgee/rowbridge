@@ -48,11 +48,17 @@ class HeartRateLink(
     }
 
     private fun startScan() {
+        val scanner = adapter.bluetoothLeScanner // null while Bluetooth is off
+        if (scanner == null) {
+            onStatus(StrapLink.SEARCHING, null, "Bluetooth is off. Turn it on to find the heart rate strap.")
+            handler.postDelayed(rescan, RECONNECT_DELAY_MS)
+            return
+        }
         onStatus(StrapLink.SEARCHING, null, "Looking for the heart rate strap. Wear it (moist contacts) so it wakes up.")
         // No service filter: while a strap is connected elsewhere it may leave the heart rate service
         // out of its advertisement, so it is also recognised by name.
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        adapter.bluetoothLeScanner.startScan(null, settings, scanCallback)
+        scanner.startScan(null, settings, scanCallback)
         scanning = true
         handler.postDelayed(notFound, NOT_FOUND_AFTER_MS)
     }

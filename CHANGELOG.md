@@ -8,6 +8,10 @@
   itself off.
 - App icon, and a live notification with a Stop button.
 - Release builds are shrunk with R8 (about 2 MB).
+- No longer crashes when Bluetooth is switched off while the bridge looks for the rower or the strap;
+  it says so and tries again.
+- Build: Android Gradle Plugin 9.5 (built-in Kotlin), Gradle 9.9, Kotlin 2.5, Compose BOM 2026.12,
+  compiled against Android API 37.1.
 
 ## 0.1.0
 

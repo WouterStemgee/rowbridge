@@ -75,10 +75,16 @@ class ConsoleLink(
     }
 
     private fun startScan() {
+        val scanner = adapter.bluetoothLeScanner // null while Bluetooth is off
+        if (scanner == null) {
+            listener.onConsoleStatus(RowerLink.SEARCHING, "Bluetooth is off. Turn it on to find the rower.")
+            handler.postDelayed(rescan, BLUETOOTH_OFF_RETRY_MS)
+            return
+        }
         if (everConnected) listener.onConsoleStatus(RowerLink.ASLEEP, "Waiting for the rower to wake up")
         else listener.onConsoleStatus(RowerLink.SEARCHING, "Looking for the rower. Row, and turn the console's Bluetooth on.")
         val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
-        adapter.bluetoothLeScanner.startScan(null, settings, scanCallback)
+        scanner.startScan(null, settings, scanCallback)
         scanning = true
     }
 
@@ -229,5 +235,6 @@ class ConsoleLink(
         const val REPLY_TIMEOUT_MS = 300L
         const val RECONNECT_DELAY_MS = 2_000L
         const val SILENCE_LIMIT_MS = 5_000L
+        const val BLUETOOTH_OFF_RETRY_MS = 5_000L
     }
 }
