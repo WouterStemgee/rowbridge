@@ -69,3 +69,15 @@ fixes it, and so does sending QZ's start-up with `startTape = true` (`START_WORK
 to `01` within a second and strokes count again. RowBridge does this automatically whenever byte 24 is `00`.
 
 `f0 c8 00 b8` ends the workout on the console (QZ's "stop tape").
+
+## Setting the resistance (not yet confirmed on a 500B)
+
+QZ's `forceResistance` sends 23 bytes, as a 20-byte write and a 3-byte write:
+
+```
+f0 ad ff ff ff ff ff ff ff ff LL ff ff ff ff ff ff 00 01 ff ff ff CS
+```
+
+`LL` is the level (QZ clamps it to 1-15) and `CS` the checksum. Status frame byte 14 shows whether the
+console took the new level. RowBridge logs "Console is now at resistance level N" when it did, and
+"Console did not change to resistance level N" after 5 seconds when it didn't.

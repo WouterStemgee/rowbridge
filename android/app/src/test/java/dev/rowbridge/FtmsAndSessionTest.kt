@@ -26,14 +26,17 @@ class FtmsAndSessionTest {
 
     @Test
     fun featureValueMatchesThePythonBridge() {
-        assertArrayEquals(hex("2656000000000000"), Ftms.FEATURE_VALUE)
+        // The Python bridge's features, plus resistance and power targets (target setting bits 2 and 3).
+        assertArrayEquals(hex("265600000c000000"), Ftms.FEATURE_VALUE)
     }
 
     @Test
     fun controlPointAcceptsSessionCommandsAndRejectsTheRest() {
         assertArrayEquals(hex("800001"), Ftms.controlPointResponse(hex("00")))
         assertArrayEquals(hex("800701"), Ftms.controlPointResponse(hex("07")))
-        assertArrayEquals(hex("800502"), Ftms.controlPointResponse(hex("056400"))) // set target power
+        assertArrayEquals(hex("800501"), Ftms.controlPointResponse(hex("056400"))) // set target power
+        assertArrayEquals(hex("801102"), Ftms.controlPointResponse(hex("110000000000"))) // bike simulation
+        assertArrayEquals(hex("800503"), Ftms.controlPointResponse(hex("05"))) // target power without a value
         assertNull(Ftms.controlPointResponse(ByteArray(0)))
     }
 

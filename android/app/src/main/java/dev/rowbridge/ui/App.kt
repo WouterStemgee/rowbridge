@@ -53,6 +53,7 @@ interface AppActions {
     fun stopCalibration()
     fun startConsoleWorkout()
     fun stopConsoleWorkout()
+    fun setResistance(level: Int)
     fun allowBluetooth()
     fun openAppSettings()
     fun openUrl(url: String)

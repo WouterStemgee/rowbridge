@@ -98,6 +98,11 @@ fun HelpScreen(state: BridgeState, versionName: String, padding: PaddingValues, 
                     Text("Stop workout")
                 }
             }
+            Text(
+                "Last command from your training app: " + (state.lastAppCommand ?: "none yet"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Section("About") {
             Text(

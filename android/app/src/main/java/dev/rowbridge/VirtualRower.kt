@@ -35,13 +35,16 @@ class VirtualRower(
     private val context: Context,
     private val handler: Handler,
     private val onStatus: (String) -> Unit,
-    private val onControl: (opCode: Int) -> Unit,
+    /** Every Control Point write from an app, after it has been answered. */
+    private val onControl: (request: ByteArray) -> Unit,
 ) {
     private val manager = context.getSystemService(BluetoothManager::class.java)
     private val feature = BluetoothGattCharacteristic(Ftms.FEATURE, PROPERTY_READ, PERMISSION_READ)
     private val rowerData = subscribable(Ftms.ROWER_DATA, PROPERTY_NOTIFY, permissions = 0)
     private val controlPoint = subscribable(Ftms.CONTROL_POINT, PROPERTY_WRITE or PROPERTY_INDICATE, PERMISSION_WRITE)
     private val machineStatus = subscribable(Ftms.STATUS, PROPERTY_NOTIFY, permissions = 0)
+    private val resistanceRange = BluetoothGattCharacteristic(Ftms.RESISTANCE_RANGE, PROPERTY_READ, PERMISSION_READ)
+    private val powerRange = BluetoothGattCharacteristic(Ftms.POWER_RANGE, PROPERTY_READ, PERMISSION_READ)
     private val rowerDataSubscribers = CopyOnWriteArraySet<BluetoothDevice>()
     private var server: BluetoothGattServer? = null
 
@@ -64,7 +67,9 @@ class VirtualRower(
 
     fun start() {
         val ftmsService = BluetoothGattService(Ftms.SERVICE, BluetoothGattService.SERVICE_TYPE_PRIMARY)
-        listOf(feature, rowerData, controlPoint, machineStatus).forEach(ftmsService::addCharacteristic)
+        // New characteristics go last: tablets cache this layout, and the earlier ones keep their handles.
+        listOf(feature, rowerData, controlPoint, machineStatus, resistanceRange, powerRange)
+            .forEach(ftmsService::addCharacteristic)
         server = manager.openGattServer(context, serverCallback).also { it.addService(ftmsService) }
     }
 
@@ -128,7 +133,7 @@ class VirtualRower(
         // Indicate after the write has been acknowledged, from our own thread.
         handler.post {
             server?.notifyCharacteristicChanged(device, controlPoint, true, response)
-            onControl(request[0].toInt() and 0xFF)
+            onControl(request)
         }
     }
 
@@ -152,7 +157,12 @@ class VirtualRower(
         override fun onCharacteristicReadRequest(
             device: BluetoothDevice, requestId: Int, offset: Int, characteristic: BluetoothGattCharacteristic,
         ) {
-            val value = if (characteristic.uuid == Ftms.FEATURE) Ftms.FEATURE_VALUE else ByteArray(0)
+            val value = when (characteristic.uuid) {
+                Ftms.FEATURE -> Ftms.FEATURE_VALUE
+                Ftms.RESISTANCE_RANGE -> Ftms.RESISTANCE_RANGE_VALUE
+                Ftms.POWER_RANGE -> Ftms.POWER_RANGE_VALUE
+                else -> ByteArray(0)
+            }
             val chunk = value.copyOfRange(minOf(offset, value.size), value.size)
             server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, chunk)
         }

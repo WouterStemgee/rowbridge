@@ -37,6 +37,10 @@ have not been tested yet: reports are welcome.
   calibrate them per resistance level from your heart rate strap, or you can set a factor by hand.
 - **Tells you what to do next.** The Row screen shows the rower → phone → training app chain and the
   one step still missing, such as waking the rower or pairing your phone in the app.
+- **Resistance from the phone (experimental).** Change the console's level with − and + on the Row
+  screen. Training apps can send resistance and power targets: a resistance target sets the console's
+  level, and a power target shows as a goal next to your power. Which targets MyWhoosh sends to a
+  rower is still being tested; the Help tab shows the last command it sent.
 - **Readable from the seat:** large power and pace, plus stroke rate, time, distance, strokes,
   calories and heart rate. Light and dark mode.
 - **Runs with the screen off** as a foreground service, with a live notification and a Stop button.

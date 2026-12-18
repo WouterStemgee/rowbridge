@@ -48,6 +48,24 @@ object DomyosProtocol {
     /** QZ's "stop tape": ends the workout on the console. Sent only on request. */
     val STOP_WORKOUT: List<Command> = listOf(Command(hex("f0c800b8"), waitForReply = true))
 
+    const val MIN_RESISTANCE = 1
+    const val MAX_RESISTANCE = 15
+
+    /**
+     * QZ's forceResistance for Domyos rowers: 23 bytes with the level at byte 10, sent as 20 + 3 bytes.
+     * Levels outside 1-15 are clamped, as QZ does. Not yet confirmed on a 500B: the console's next
+     * status frame (byte 14) shows whether it took the new level.
+     */
+    fun setResistance(level: Int): List<Command> {
+        val bytes = hex("f0ad" + "ff".repeat(15) + "0001ffffff" + "00")
+        bytes[10] = level.coerceIn(MIN_RESISTANCE, MAX_RESISTANCE).toByte()
+        bytes[22] = checksum(bytes.copyOf(22)).toByte()
+        return listOf(
+            Command(bytes.copyOfRange(0, 20), waitForReply = false),
+            Command(bytes.copyOfRange(20, 23), waitForReply = true),
+        )
+    }
+
     /** Domyos commands end with the low byte of the sum of all bytes before it. */
     fun checksum(data: ByteArray): Int = data.sumOf { it.toInt() and 0xFF } and 0xFF
 
